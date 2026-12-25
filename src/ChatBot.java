@@ -1,49 +1,38 @@
-import java.util.*;
+import java.io.PrintStream;
+import java.util.Scanner;
 
 public class ChatBot {
 
-    static Scanner scanner = new Scanner(System.in);
-
     public static void main(String[] args) {
+        try (Scanner scanner = new Scanner(System.in)) {
+            run(scanner, System.out);
+        }
+    }
 
-        System.out.println("🤖 Mini AI Chatbot Started!");
-        System.out.println("Type 'exit' to quit.\n");
+    static void run(Scanner scanner, PrintStream out) {
+        out.println("NexusAI Chatbot Started!");
+        out.println("Type 'exit' to quit.");
 
         while (true) {
-            System.out.print("You: ");
-            String input = scanner.nextLine().toLowerCase();
+            out.print("You: ");
 
-            if (input.equals("exit")) {
-                System.out.println("Bot: Goodbye! 👋");
-                break;
+            if (!scanner.hasNextLine()) {
+                out.println();
+                return;
             }
 
-            System.out.println("Bot: " + getResponse(input));
+            String input = scanner.nextLine();
+
+            if (input.strip().equalsIgnoreCase("exit")) {
+                out.println("Bot: Goodbye!");
+                return;
+            }
+
+            out.println("Bot: " + getResponse(input));
         }
     }
 
     public static String getResponse(String input) {
-
-        if (input.contains("hello") || input.contains("hi")) {
-            return "Hey there! 😊";
-        }
-
-        if (input.contains("how are you")) {
-            return "I'm just code, but I'm doing great!";
-        }
-
-        if (input.contains("name")) {
-            return "I'm your Mini AI Bot 🤖";
-        }
-
-        if (input.contains("time")) {
-            return new Date().toString();
-        }
-
-        if (input.contains("bye")) {
-            return "See you soon!";
-        }
-
-        return "Hmm... I don't understand that yet 🤔";
+        return ResponseEngine.respond(input);
     }
 }
