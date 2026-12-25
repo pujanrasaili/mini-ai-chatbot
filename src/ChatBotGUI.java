@@ -5,7 +5,6 @@ import java.awt.event.*;
 import java.awt.geom.RoundRectangle2D;
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.Random;
 
 public class ChatBotGUI {
 
@@ -26,6 +25,7 @@ public class ChatBotGUI {
     private JTextField inputField;
     private JScrollPane scrollPane;
     private JLabel statusDot;
+    private JButton sendBtn;
 
     public ChatBotGUI() {
         // ── Frame setup ────────────────────────────────
@@ -48,7 +48,7 @@ public class ChatBotGUI {
         headerLeft.setBackground(HEADER_BG);
         headerLeft.setBorder(BorderFactory.createEmptyBorder(12, 4, 0, 0));
 
-        JLabel avatar = new JLabel("✦") {
+        JLabel avatar = new JLabel("N") {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -56,11 +56,11 @@ public class ChatBotGUI {
                 g2.setColor(ACCENT);
                 g2.fillOval(0, 0, getWidth(), getHeight());
                 g2.setColor(Color.WHITE);
-                g2.setFont(new Font("Segoe UI Emoji", Font.BOLD, 18));
+                g2.setFont(new Font("SansSerif", Font.BOLD, 18));
                 FontMetrics fm = g2.getFontMetrics();
-                int x = (getWidth() - fm.stringWidth("✦")) / 2;
+                int x = (getWidth() - fm.stringWidth("N")) / 2;
                 int y = (getHeight() + fm.getAscent() - fm.getDescent()) / 2;
-                g2.drawString("✦", x, y);
+                g2.drawString("N", x, y);
                 g2.dispose();
             }
         };
@@ -81,7 +81,7 @@ public class ChatBotGUI {
         statusDot.setForeground(ACCENT);
         statusDot.setFont(new Font("Segoe UI", Font.PLAIN, 10));
 
-        JLabel statusLabel = new JLabel("Online");
+        JLabel statusLabel = new JLabel("Ready");
         statusLabel.setForeground(TEXT_MUTED);
         statusLabel.setFont(new Font("Segoe UI", Font.PLAIN, 11));
 
@@ -94,7 +94,7 @@ public class ChatBotGUI {
         headerLeft.add(nameGroup);
 
         // Right: model tag
-        JLabel modelTag = new JLabel("  AI v1.0  ");
+        JLabel modelTag = new JLabel("  Rule-based  ");
         modelTag.setForeground(ACCENT);
         modelTag.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         modelTag.setBorder(BorderFactory.createCompoundBorder(
@@ -167,12 +167,13 @@ public class ChatBotGUI {
         });
 
         // Send button
-        JButton sendBtn = new JButton("Send") {
+        sendBtn = new JButton("Send") {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(getModel().isPressed() ? USER_BUBBLE.darker() : SEND_BTN);
+                g2.setColor(!isEnabled() ? SEND_BTN.darker()
+                        : getModel().isPressed() ? USER_BUBBLE.darker() : SEND_BTN);
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), 24, 24));
                 g2.setColor(new Color(10, 10, 15));
                 g2.setFont(new Font("Segoe UI", Font.BOLD, 13));
@@ -209,22 +210,31 @@ public class ChatBotGUI {
 
     // ── Send message ───────────────────────────────────
     private void sendMessage() {
+        if (!sendBtn.isEnabled()) return;
+
         String text = inputField.getText().trim();
         if (text.isEmpty() || text.equals("Type a message...")) return;
 
         addUserMessage(text);
         inputField.setText("");
+        sendBtn.setEnabled(false);
 
         statusDot.setForeground(Color.ORANGE);
         showTyping();
+        inputField.requestFocusInWindow();
 
-        String userInput = text.toLowerCase();
-        new javax.swing.Timer(1000, e -> {
-            removeTyping();
-            addBotMessage(getResponse(userInput));
-            statusDot.setForeground(ACCENT);
-            ((javax.swing.Timer) e.getSource()).stop();
-        }).start();
+        javax.swing.Timer timer = new javax.swing.Timer(1000, e -> {
+            try {
+                removeTyping();
+                addBotMessage(getResponse(text));
+            } finally {
+                statusDot.setForeground(ACCENT);
+                sendBtn.setEnabled(true);
+            }
+        });
+
+        timer.setRepeats(false);
+        timer.start();
     }
 
     // ── Bubble factory ─────────────────────────────────
@@ -251,6 +261,7 @@ public class ChatBotGUI {
     private void removeTyping() {
         if (typingPanel != null) {
             chatPanel.remove(typingPanel);
+            typingPanel = null;
             refresh();
         }
     }
@@ -274,7 +285,7 @@ public class ChatBotGUI {
         bubble.setOpaque(false);
         bubble.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
 
-        JLabel msgLabel = new JLabel("<html><body style='width:220px'>" + text + "</body></html>");
+        JLabel msgLabel = new JLabel("<html><body style='width:220px'>" + escapeHtml(text) + "</body></html>");
         msgLabel.setForeground(fg);
         msgLabel.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
@@ -301,6 +312,14 @@ public class ChatBotGUI {
         return wrapper;
     }
 
+    static String escapeHtml(String text) {
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
     private String getTime() {
         return new SimpleDateFormat("HH:mm").format(new Date());
     }
@@ -316,44 +335,7 @@ public class ChatBotGUI {
 
     // ── Responses ──────────────────────────────────────
     private String getResponse(String input) {
-        if (input.equals("hello") || input.equals("hi") || input.equals("hey")
-                || input.startsWith("hello ") || input.startsWith("hi ") || input.startsWith("hey "))
-            return "Hey there! Great to see you 😊";
-        if (input.contains("how are you") || input.contains("how you doing") || input.contains("how r u"))
-            return "I'm running at full capacity! How about you? 🚀";
-        if (input.contains("what to think") || input.contains("what do you think"))
-            return "I think every question is worth exploring! What's on your mind? 🤔";
-        if (input.contains("feeling") || input.contains("feel"))
-            return "I'm just code, but I feel great when I help someone! 😄";
-        if (input.contains("your name") || input.contains("what is your name") || input.contains("who are you"))
-            return "I'm NexusAI — your intelligent assistant ✦";
-        if (input.contains("time"))
-            return "Current time: " + new SimpleDateFormat("HH:mm:ss").format(new Date());
-        if (input.contains("bye") || input.contains("goodbye") || input.contains("see you"))
-            return "Goodbye! Come back anytime 👋";
-        if (input.contains("help"))
-            return "I can chat, tell you the time, and answer basic questions. Try me! 💡";
-        if (input.contains("thank"))
-            return "You're welcome! Happy to help 😊";
-        if (input.contains("what can you do") || input.contains("your features"))
-            return "I can have conversations, tell you the time, and respond to keywords. More coming soon! 🔥";
-        if (input.contains("good morning"))
-            return "Good morning! Hope you have an amazing day ☀️";
-        if (input.contains("good night"))
-            return "Good night! Sleep well 🌙";
-        if (input.contains("joke"))
-            return "Why do programmers prefer dark mode? Because light attracts bugs! 😂";
-        if (input.contains("age") || input.contains("old are you"))
-            return "I was just born! But I'm learning fast 🚀";
-
-        String[] replies = {
-                "That's interesting! Can you tell me more? 🤔",
-                "I'm not sure I understand. Could you rephrase that?",
-                "Hmm, I'm still learning about that topic 📚",
-                "Great point! What else is on your mind? 💡",
-                "I find that fascinating! Tell me more 👀"
-        };
-        return replies[new Random().nextInt(replies.length)];
+        return ResponseEngine.respond(input);
     }
 
     public static void main(String[] args) {
